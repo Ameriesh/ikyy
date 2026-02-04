@@ -1,0 +1,128 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+enum Role {
+  USER
+  ARTIST
+  ADMIN
+}
+
+enum ReleaseType {
+  SINGLE
+  EP
+  ALBUM
+}
+
+enum Status {
+  PENDING
+  APPROVED
+  REJECTED
+  PUBLISHED
+}
+
+model Account {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  role      Role     @default(USER)
+  profile   Profile?
+  createdAt DateTime @default(now())
+}
+
+model Profile {
+  id                  String               @id @default(cuid())
+  username            String
+  avatarUrl           String?
+  accountId           String               @unique
+  account             Account              @relation(fields: [accountId], references: [id])
+  artistProfile       ArtistProfile?
+  playlists           Playlist[]
+  followedArtists     ArtistProfile[]      @relation("UserFollows")
+  likedTracks         Track[]              @relation("UserLikes")
+  verificationRequest VerificationRequest?
+}
+
+model ArtistProfile {
+  id           String    @id @default(cuid())
+  stageName    String
+  bio          String?
+  region       String?
+  isVerified   Boolean   @default(false)
+  profileId    String    @unique
+  profile      Profile   @relation(fields: [profileId], references: [id])
+  releases     Release[] @relation("ArtistReleases")
+  followers    Profile[] @relation("UserFollows")
+}
+
+model VerificationRequest {
+  id              String   @id @default(cuid())
+  profileId       String   @unique
+  profile         Profile  @relation(fields: [profileId], references: [id])
+  idCardUrl       String
+  selfieUrl       String
+  status          Status   @default(PENDING)
+  rejectionReason String?
+}
+
+model Release {
+  id            String      @id @default(cuid())
+  title         String
+  coverUrl      String
+  type          ReleaseType
+  status        Status      @default(PENDING)
+  scheduledDate DateTime?
+  artists       ArtistProfile[] @relation("ArtistReleases")
+  tracks        Track[]
+}
+
+model Track {
+  id         String   @id @default(cuid())
+  title      String
+  audioUrl   String
+  previewUrl String
+  duration   Int
+  lyrics     Json?
+  playlists  Playlist[]
+  releaseId  String
+  release    Release  @relation(fields: [releaseId], references: [id])
+  genres     Genre[]
+  likedBy    Profile[] @relation("UserLikes")
+  scanReport ScanReport?
+}
+
+model Genre {
+  id     String  @id @default(cuid())
+  name   String  @unique
+  tracks Track[]
+}
+
+model ScanReport {
+  id              String  @id @default(cuid())
+  trackId         String  @unique
+  track           Track   @relation(fields: [trackId], references: [id])
+  copyrightStatus String
+  qualityScore    Int
+}
+
+model Playlist {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+  isPrivate   Boolean @default(false)
+  ownerId     String
+  owner       Profile @relation(fields: [ownerId], references: [id])
+  tracks      Track[]
+}
